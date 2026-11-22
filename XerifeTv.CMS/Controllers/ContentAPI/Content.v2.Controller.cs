@@ -42,15 +42,15 @@ public class ContentV2Controller(
     
     [HttpGet]
     [Route("series")]
-    public async Task<IActionResult> Series()
+    public async Task<IActionResult> Series([FromQuery] int limit = 0)
     {
         _logger.LogInformation("Request Content API v2 /series");
 
-        var cacheKey = "content_v2_series";
+        var cacheKey = $"content_v2_series_{limit}";
         var responseCache = _cacheService.GetValue<object>(cacheKey);
         if (responseCache != null) return Ok(responseCache);
 
-        var response = await _service.GetSeriesAsync(10);
+        var response = await _service.GetSeriesAsync(limit);
 
         if (response.IsSuccess)
         {
