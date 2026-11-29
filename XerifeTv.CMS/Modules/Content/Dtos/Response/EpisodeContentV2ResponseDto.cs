@@ -14,6 +14,8 @@ public class EpisodeContentV2ResponseDto
     public string? VideoResolverURL { get; private set; }
     public string? AlternativeVideoResolverURL { get; private set; }
     public bool HighQuality { get; private set; }
+    public int Number { get; private set; }
+    public int Season { get; private set; }
 
     public static EpisodeContentV2ResponseDto FromEntity(Episode entity, string encryptKey)
     {
@@ -50,7 +52,9 @@ public class EpisodeContentV2ResponseDto
             SubtitleURL = entity.Video?.Subtitle ?? string.Empty,
             VideoResolverURL = videoResolverPath,
             AlternativeVideoResolverURL = altResolverPath,
-            HighQuality = entity.HighQuality
+            HighQuality = entity.HighQuality,
+            Number = entity.Number,
+            Season = entity.Season
         };
     }
 }

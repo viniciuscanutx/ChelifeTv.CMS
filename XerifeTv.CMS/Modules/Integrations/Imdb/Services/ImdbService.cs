@@ -323,6 +323,47 @@ public class ImdbService(IConfiguration _configuration, IHttpClientFactory _http
         }
     }
 
+    public Task<Result<GetMediaDetailsResponseDto?>> GetMovieDetailsAsync(string tmdbOrImdbId)
+        => GetTmdbAsync<GetMediaDetailsResponseDto>(
+            $"movie/{Uri.EscapeDataString(tmdbOrImdbId)}", "&append_to_response=videos&include_video_language=pt,en,null");
+
+    public Task<Result<GetMediaDetailsResponseDto?>> GetSeriesDetailsAsync(int tmdbId)
+        => GetTmdbAsync<GetMediaDetailsResponseDto>(
+            $"tv/{tmdbId}", "&append_to_response=videos&include_video_language=pt,en,null");
+
+    public Task<Result<GetCollectionResponseDto?>> GetCollectionAsync(int collectionId)
+        => GetTmdbAsync<GetCollectionResponseDto>($"collection/{collectionId}", string.Empty);
+
+    public Task<Result<GetSeasonDetailsResponseDto?>> GetSeasonDetailsAsync(int tmdbId, int seasonNumber)
+        => GetTmdbAsync<GetSeasonDetailsResponseDto>($"tv/{tmdbId}/season/{seasonNumber}", string.Empty);
+
+    // GET generico no TMDB em pt-BR
+    private async Task<Result<T?>> GetTmdbAsync<T>(string path, string extraQuery) where T : class
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            var tmdbKey = _configuration["Tmdb:Key"];
+
+            var response = await client.GetAsync($"https://api.themoviedb.org/3/{path}?api_key={tmdbKey}&language=pt-BR{extraQuery}");
+
+            if (!response.IsSuccessStatusCode)
+                return Result<T?>.Failure(new Error("400", $"[{path}] TMDB API retornou: {response.ReasonPhrase}"));
+
+            var responseJsonString = await response.Content.ReadAsStringAsync();
+            var result = JsonConvert.DeserializeObject<T>(responseJsonString);
+
+            if (result is null)
+                return Result<T?>.Failure(new Error("404", $"[{path}] nao encontrado"));
+
+            return Result<T?>.Success(result);
+        }
+        catch (Exception ex)
+        {
+            return Result<T?>.Failure(new Error("500", ex.InnerException?.Message ?? ex.Message));
+        }
+    }
+
     public async Task<Result<GetSeriesByImdbResponseDto?>> GetSeriesByTmdbIdAsync(int tmdbId)
     {
         try

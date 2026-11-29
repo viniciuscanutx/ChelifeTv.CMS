@@ -18,6 +18,7 @@ using XerifeTv.CMS.Modules.Channel.Importers;
 using XerifeTv.CMS.Modules.Channel.Interfaces;
 using XerifeTv.CMS.Modules.Content;
 using XerifeTv.CMS.Modules.Content.Credits;
+using XerifeTv.CMS.Modules.Content.Details;
 using XerifeTv.CMS.Modules.Content.People;
 using XerifeTv.CMS.Modules.Person;
 using XerifeTv.CMS.Modules.Person.Interfaces;
@@ -125,6 +126,7 @@ public static class ConfigureServices
 		services.AddScoped<IContentV1Service, ContentV1Service>();
         services.AddScoped<IContentV2Service, ContentV2Service>();
         services.AddScoped<ICreditsService, CreditsService>();
+        services.AddScoped<IDetailsService, DetailsService>();
         services.AddScoped<IPeopleService, PeopleService>();
         services.AddScoped<IUserService, UserService>();
 		services.AddScoped<ITokenService, TokenService>();

@@ -14,6 +14,7 @@ namespace XerifeTv.CMS.Controllers.ContentAPI;
 public class ContentV2Controller(
     IContentV2Service _service,
     ICreditsService _creditsService,
+    IDetailsService _detailsService,
     IPeopleService _peopleService,
     ILogger<ContentV2Controller> _logger,
     ICacheService _cacheService) : ControllerBase
@@ -276,6 +277,30 @@ public class ContentV2Controller(
     }
 
     [HttpGet]
+    [Route("movies/{movieId}/details")]
+    public async Task<IActionResult> MovieDetails(string movieId)
+    {
+        _logger.LogInformation("Request Content API v2 /movies/{movieId}/details", movieId);
+        return await DetailsResponseAsync($"content_v2_movie_details_{movieId}", () => _detailsService.GetMovieDetailsAsync(movieId), d => d.IsEmpty);
+    }
+
+    [HttpGet]
+    [Route("series/{seriesId}/details")]
+    public async Task<IActionResult> SeriesDetails(string seriesId)
+    {
+        _logger.LogInformation("Request Content API v2 /series/{seriesId}/details", seriesId);
+        return await DetailsResponseAsync($"content_v2_series_details_{seriesId}", () => _detailsService.GetSeriesDetailsAsync(seriesId), d => d.IsEmpty);
+    }
+
+    [HttpGet]
+    [Route("series/{seriesId}/seasons/{seasonNumber:int}/details")]
+    public async Task<IActionResult> SeasonDetails(string seriesId, int seasonNumber)
+    {
+        _logger.LogInformation("Request Content API v2 /series/{seriesId}/seasons/{seasonNumber}/details", seriesId, seasonNumber);
+        return await DetailsResponseAsync($"content_v2_series_season_details_{seriesId}_{seasonNumber}", () => _detailsService.GetSeasonDetailsAsync(seriesId, seasonNumber), d => d.IsEmpty);
+    }
+
+    [HttpGet]
     [Route("people/{personId:int}")]
     public async Task<IActionResult> PersonById(int personId)
     {
@@ -310,6 +335,26 @@ public class ContentV2Controller(
         {
             // Creditos vazios nao vao pro cache para nao segurar uma falha do TMDB
             if (response.Data is { IsEmpty: false }) _cacheService.SetContentValue(cacheKey, response.Data);
+            return Ok(response.Data);
+        }
+
+        if (response.Error.Code == "404")
+            return NotFound();
+
+        return BadRequest();
+    }
+
+    private async Task<IActionResult> DetailsResponseAsync<T>(string cacheKey, Func<Task<Result<T>>> load, Func<T, bool> isEmpty)
+    {
+        var responseCache = _cacheService.GetValue<object>(cacheKey);
+        if (responseCache != null) return Ok(responseCache);
+
+        var response = await load();
+
+        if (response.IsSuccess)
+        {
+            // Detalhes vazios nao vao pro cache para nao segurar uma falha do TMDB
+            if (response.Data is not null && !isEmpty(response.Data)) _cacheService.SetContentValue(cacheKey, response.Data);
             return Ok(response.Data);
         }
 

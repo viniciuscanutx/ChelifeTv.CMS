@@ -16,4 +16,8 @@ public interface IImdbService
     Task<Result<GetMovieCreditsResponseDto?>> GetMovieCreditsAsync(string tmdbOrImdbId);
     Task<Result<GetSeriesCreditsResponseDto?>> GetSeriesCreditsAsync(int tmdbId);
     Task<Result<GetPersonResponseDto?>> GetPersonAsync(int personId, string language, bool includeCredits);
+    Task<Result<GetMediaDetailsResponseDto?>> GetMovieDetailsAsync(string tmdbOrImdbId);
+    Task<Result<GetMediaDetailsResponseDto?>> GetSeriesDetailsAsync(int tmdbId);
+    Task<Result<GetCollectionResponseDto?>> GetCollectionAsync(int collectionId);
+    Task<Result<GetSeasonDetailsResponseDto?>> GetSeasonDetailsAsync(int tmdbId, int seasonNumber);
 }
