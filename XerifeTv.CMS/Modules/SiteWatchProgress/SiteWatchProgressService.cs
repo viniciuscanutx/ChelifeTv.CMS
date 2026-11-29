@@ -48,6 +48,10 @@ public sealed class SiteWatchProgressService(
                 existing.CurrentTime = dto.CurrentTime;
                 existing.Duration = dto.Duration;
                 existing.ProgressPercentage = progressPercentage;
+                existing.Season = dto.Season;
+                existing.EpisodeId = dto.EpisodeId;
+                existing.EpisodeNumber = dto.EpisodeNumber;
+                existing.EpisodeTitle = dto.EpisodeTitle;
                 existing.UpdateAt = now;
 
                 await _repository.UpdateAsync(existing);
@@ -66,6 +70,10 @@ public sealed class SiteWatchProgressService(
                 CurrentTime = dto.CurrentTime,
                 Duration = dto.Duration,
                 ProgressPercentage = progressPercentage,
+                Season = dto.Season,
+                EpisodeId = dto.EpisodeId,
+                EpisodeNumber = dto.EpisodeNumber,
+                EpisodeTitle = dto.EpisodeTitle,
                 UpdateAt = now
             };
 

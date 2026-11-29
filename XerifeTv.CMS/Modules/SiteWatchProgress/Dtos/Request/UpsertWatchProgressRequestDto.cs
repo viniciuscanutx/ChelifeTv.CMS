@@ -7,4 +7,8 @@ public record UpsertWatchProgressRequestDto(
     string Poster,
     string? Backdrop,
     double CurrentTime,
-    double Duration);
+    double Duration,
+    int? Season = null,
+    string? EpisodeId = null,
+    int? EpisodeNumber = null,
+    string? EpisodeTitle = null);

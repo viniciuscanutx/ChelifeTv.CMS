@@ -13,4 +13,8 @@ public class WatchProgressEntity : BaseEntity
     public double CurrentTime { get; set; }
     public double Duration { get; set; }
     public int ProgressPercentage { get; set; }
+    public int? Season { get; set; }
+    public string? EpisodeId { get; set; }
+    public int? EpisodeNumber { get; set; }
+    public string? EpisodeTitle { get; set; }
 }
