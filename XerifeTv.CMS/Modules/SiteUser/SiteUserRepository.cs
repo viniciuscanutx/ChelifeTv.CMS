@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using XerifeTv.CMS.Modules.Abstractions.Repositories;
 using XerifeTv.CMS.Modules.SiteUser.Interfaces;
@@ -49,6 +51,18 @@ public sealed class SiteUserRepository(IOptions<DBSettings> options)
 
     public async Task<long> CountByRoleIdAsync(string roleId)
       => await _collection.CountDocumentsAsync(r => r.RoleId == roleId);
+
+    // Nome contendo o termo, sem diferenciar maiúsculas; termo escapado para não virar regex
+    public async Task<IEnumerable<SiteUserEntity>> SearchByNameAsync(string term, string excludeId, int limit)
+      => await _collection
+              .Find(Builders<SiteUserEntity>.Filter.Regex(x => x.Name, new BsonRegularExpression(Regex.Escape(term), "i"))
+                  & Builders<SiteUserEntity>.Filter.Ne(x => x.Id, excludeId))
+              .SortBy(r => r.Name)
+              .Limit(limit)
+              .ToListAsync();
+
+    public async Task<IEnumerable<SiteUserEntity>> GetByIdsAsync(IEnumerable<string> ids)
+      => await _collection.Find(Builders<SiteUserEntity>.Filter.In(x => x.Id, ids)).ToListAsync();
 
     public async Task<bool> ChangePasswordAsync(string id, string passwordHash)
     {

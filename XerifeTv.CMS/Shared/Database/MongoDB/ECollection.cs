@@ -22,5 +22,6 @@ public enum ECollection
     SITE_REVIEWS,
     SITE_PROFILE_IMAGES,
     CONTENT_CACHE_VERSION,
-    PEOPLE
+    PEOPLE,
+    SITE_FRIENDSHIPS
 }

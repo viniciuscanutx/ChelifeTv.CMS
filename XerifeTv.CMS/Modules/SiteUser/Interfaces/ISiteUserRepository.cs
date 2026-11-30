@@ -12,4 +12,6 @@ public interface ISiteUserRepository : IBaseRepository<SiteUserEntity>
     Task<SiteUserEntity?> GetByEmailAsync(string email);
     Task<SiteUserEntity?> GetByEmailAsync(string email, string ignoreId);
     Task<long> CountByRoleIdAsync(string roleId);
+    Task<IEnumerable<SiteUserEntity>> SearchByNameAsync(string term, string excludeId, int limit);
+    Task<IEnumerable<SiteUserEntity>> GetByIdsAsync(IEnumerable<string> ids);
 }

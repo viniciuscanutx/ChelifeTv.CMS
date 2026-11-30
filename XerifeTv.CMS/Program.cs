@@ -2,6 +2,7 @@ using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
 using System.Globalization;
 using XerifeTv.CMS.Shared.Database.MongoDB;
+using XerifeTv.CMS.Modules.WatchParty;
 using XerifeTv.CMS.Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,7 @@ CultureInfo.DefaultThreadCurrentCulture = defaultCulture;
 CultureInfo.DefaultThreadCurrentUICulture = defaultCulture;
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
 
 var authApiAllowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
@@ -60,7 +62,8 @@ app.UseStatusCodePages(context =>
 {
 	var response = context.HttpContext.Response;
     var path = context.HttpContext.Request.Path;
-    if (path.StartsWithSegments("/Api/Profile") || path.StartsWithSegments("/Api/Reviews"))
+    if (path.StartsWithSegments("/Api/Profile") || path.StartsWithSegments("/Api/Reviews") || path.StartsWithSegments("/Api/Friends")
+        || path.StartsWithSegments("/hubs"))
         return Task.CompletedTask;
 
 	if (response.StatusCode == 401)
@@ -102,6 +105,9 @@ app.MapScalarApiReference("/Api", options =>
 
 // Endpoint leve para o keep-alive do Render
 app.MapMethods("/health", ["GET", "HEAD"], () => Results.Text("ok")).AllowAnonymous();
+
+// Assistir Junto: o cliente manda credenciais, por isso a política AuthApi (a global aceita qualquer origem sem credencial)
+app.MapHub<WatchPartyHub>("/hubs/watch-party").RequireCors("AuthApi");
 
 app.MapControllerRoute(
 	name: "default",

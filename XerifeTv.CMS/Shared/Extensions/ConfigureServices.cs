@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
 using XerifeTv.CMS.Modules.SiteProfile;
 using XerifeTv.CMS.Modules.SiteReview;
+using XerifeTv.CMS.Modules.SiteFriendship;
+using XerifeTv.CMS.Modules.WatchParty;
 using XerifeTv.CMS.Controllers;
 using XerifeTv.CMS.Modules.Abstractions.Interfaces;
 using XerifeTv.CMS.Modules.Abstractions.Services;
@@ -111,6 +113,7 @@ public static class ConfigureServices
         services.AddScoped<ISiteFavoriteRepository, SiteFavoriteRepository>();
         services.AddScoped<ISiteProfileImageRepository, SiteProfileImageRepository>();
         services.AddScoped<ISiteReviewRepository, SiteReviewRepository>();
+        services.AddScoped<ISiteFriendshipRepository, SiteFriendshipRepository>();
 		return services;
 	}
 
@@ -214,6 +217,9 @@ public static class ConfigureServices
         services.AddScoped<ISiteBadgeService, SiteBadgeService>();
         services.AddScoped<ISiteProfileService, SiteProfileService>();
         services.AddScoped<ISiteReviewService, SiteReviewService>();
+        services.AddScoped<ISiteFriendshipService, SiteFriendshipService>();
+        services.AddSingleton<WatchPartyRoomStore>();
+        services.AddSingleton<WatchPartyLifecycle>();
         services.AddScoped<TelegramBotService>();
 
         services.AddHostedService<BackgroundJobQueueWorker>();
@@ -246,6 +252,17 @@ public static class ConfigureServices
 		.AddJwtBearer("SiteJwt", options =>
 		{
 			options.TokenValidationParameters = SiteTokenService.GetTokenValidationParameters(_configuration);
+			// WebSocket do SignalR não manda header: o token vem na query, só nos hubs
+			options.Events = new JwtBearerEvents
+			{
+				OnMessageReceived = context =>
+				{
+					var token = context.Request.Query["access_token"];
+					if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+						context.Token = token;
+					return Task.CompletedTask;
+				}
+			};
 		});
 
 		services.AddAuthorization();
