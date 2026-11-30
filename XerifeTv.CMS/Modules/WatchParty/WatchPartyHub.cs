@@ -6,10 +6,21 @@ using XerifeTv.CMS.Modules.SiteUser.Interfaces;
 namespace XerifeTv.CMS.Modules.WatchParty;
 
 [Authorize(AuthenticationSchemes = "SiteJwt")]
-public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle lifecycle,
+public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle lifecycle, WatchPartyPresence presence,
     ISiteFriendshipService friendships, ISiteUserRepository users) : Hub
 {
     private string UserId => Context.UserIdentifier ?? throw new HubException("Sessão expirada. Entre de novo.");
+
+    public override async Task OnConnectedAsync()
+    {
+        if (Context.UserIdentifier is { } userId && presence.Connect(userId))
+            await NotifyFriendsPresenceAsync(userId, true);
+        await base.OnConnectedAsync();
+    }
+
+    // Amigos com o site aberto agora (o resto chega por PresenceChanged)
+    public async Task<IReadOnlyList<string>> GetOnlineFriends()
+        => (await friendships.GetFriendIdsAsync(UserId)).Where(presence.IsOnline).ToList();
 
     public async Task<WatchPartyRoomResponse> CreateRoom(CreateWatchPartyRequest request)
     {
@@ -131,7 +142,16 @@ public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle
             lifecycle.ScheduleOfflineCheck(room.Id, userId);
             await lifecycle.NotifyMembersAsync(room);
         }
+        if (userId is not null && presence.Disconnect(userId))
+            await NotifyFriendsPresenceAsync(userId, false);
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task NotifyFriendsPresenceAsync(string userId, bool online)
+    {
+        var friendIds = await friendships.GetFriendIdsAsync(userId);
+        if (friendIds.Count > 0)
+            await Clients.Users(friendIds).SendAsync("PresenceChanged", new { userId, online });
     }
 
     private async Task AttachAsync(WatchPartyRoom room, WatchPartyMember profile)

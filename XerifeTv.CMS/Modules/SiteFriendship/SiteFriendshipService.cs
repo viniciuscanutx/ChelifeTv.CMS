@@ -13,6 +13,7 @@ public interface ISiteFriendshipService
     Task DeleteRequestAsync(string userId, string otherId);
     Task RemoveFriendAsync(string userId, string friendId);
     Task<bool> AreFriendsAsync(string userA, string userB);
+    Task<IReadOnlyList<string>> GetFriendIdsAsync(string userId);
 }
 
 public sealed class SiteFriendshipService(ISiteFriendshipRepository friendships, ISiteUserRepository users,
@@ -90,6 +91,12 @@ public sealed class SiteFriendshipService(ISiteFriendshipRepository friendships,
 
     public async Task<bool> AreFriendsAsync(string userA, string userB)
         => await friendships.GetPairAsync(userA, userB) is { Status: SiteFriendshipEntity.Accepted };
+
+    public async Task<IReadOnlyList<string>> GetFriendIdsAsync(string userId)
+        => (await friendships.GetForUserAsync(userId))
+            .Where(x => x.Status == SiteFriendshipEntity.Accepted)
+            .Select(x => x.OtherUserId(userId))
+            .ToList();
 
     private static string Relation(string userId, SiteFriendshipEntity? link) => link switch
     {

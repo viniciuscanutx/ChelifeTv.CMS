@@ -220,6 +220,7 @@ public static class ConfigureServices
         services.AddScoped<ISiteFriendshipService, SiteFriendshipService>();
         services.AddSingleton<WatchPartyRoomStore>();
         services.AddSingleton<WatchPartyLifecycle>();
+        services.AddSingleton<WatchPartyPresence>();
         services.AddScoped<TelegramBotService>();
 
         services.AddHostedService<BackgroundJobQueueWorker>();
