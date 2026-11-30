@@ -14,13 +14,16 @@ public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle
     public override async Task OnConnectedAsync()
     {
         if (Context.UserIdentifier is { } userId && presence.Connect(userId))
-            await NotifyFriendsPresenceAsync(userId, true);
+            await lifecycle.NotifyPresenceAsync([userId]);
         await base.OnConnectedAsync();
     }
 
-    // Amigos com o site aberto agora (o resto chega por PresenceChanged)
-    public async Task<IReadOnlyList<string>> GetOnlineFriends()
-        => (await friendships.GetFriendIdsAsync(UserId)).Where(presence.IsOnline).ToList();
+    // Amigos com o site aberto agora e a sala de cada um (o resto chega por PresenceChanged)
+    public async Task<IReadOnlyList<FriendPresenceResponse>> GetFriendsPresence()
+        => (await friendships.GetFriendIdsAsync(UserId))
+            .Where(presence.IsOnline)
+            .Select(lifecycle.PresenceOf)
+            .ToList();
 
     public async Task<WatchPartyRoomResponse> CreateRoom(CreateWatchPartyRequest request)
     {
@@ -36,6 +39,7 @@ public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle
             throw new HubException(exception.Message);
         }
         await AttachAsync(room, profile);
+        await lifecycle.NotifyPresenceAsync([UserId]);
         return room.ToResponse();
     }
 
@@ -51,6 +55,7 @@ public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle
         if (store.GetRoomOf(UserId) is { } current && current.Id != room.Id) await LeaveRoom();
         await AttachAsync(room, await LoadProfileAsync());
         await lifecycle.NotifyMembersAsync(room);
+        await lifecycle.NotifyPresenceAsync([UserId]);
         return room.ToResponse();
     }
 
@@ -143,15 +148,8 @@ public sealed class WatchPartyHub(WatchPartyRoomStore store, WatchPartyLifecycle
             await lifecycle.NotifyMembersAsync(room);
         }
         if (userId is not null && presence.Disconnect(userId))
-            await NotifyFriendsPresenceAsync(userId, false);
+            await lifecycle.NotifyPresenceAsync([userId]);
         await base.OnDisconnectedAsync(exception);
-    }
-
-    private async Task NotifyFriendsPresenceAsync(string userId, bool online)
-    {
-        var friendIds = await friendships.GetFriendIdsAsync(userId);
-        if (friendIds.Count > 0)
-            await Clients.Users(friendIds).SendAsync("PresenceChanged", new { userId, online });
     }
 
     private async Task AttachAsync(WatchPartyRoom room, WatchPartyMember profile)
