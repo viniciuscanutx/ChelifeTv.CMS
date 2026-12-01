@@ -54,6 +54,8 @@ using XerifeTv.CMS.Modules.SiteUser;
 using XerifeTv.CMS.Modules.SiteUser.Interfaces;
 using XerifeTv.CMS.Modules.SiteWatchProgress;
 using XerifeTv.CMS.Modules.SiteWatchProgress.Interfaces;
+using XerifeTv.CMS.Modules.SiteWatched;
+using XerifeTv.CMS.Modules.SiteWatched.Interfaces;
 using XerifeTv.CMS.Modules.SystemSettings;
 using XerifeTv.CMS.Modules.SystemSettings.Interfaces;
 using XerifeTv.CMS.Modules.User;
@@ -110,6 +112,8 @@ public static class ConfigureServices
 		services.AddScoped<ISiteUserRepository, SiteUserRepository>();
 		services.AddScoped<ISiteRoleRepository, SiteRoleRepository>();
 		services.AddScoped<ISiteWatchProgressRepository, SiteWatchProgressRepository>();
+        services.AddScoped<ISiteWatchedRepository, SiteWatchedRepository>();
+        services.AddScoped<IMigrationRepository, MigrationRepository>();
         services.AddScoped<ISiteFavoriteRepository, SiteFavoriteRepository>();
         services.AddScoped<ISiteProfileImageRepository, SiteProfileImageRepository>();
         services.AddScoped<ISiteReviewRepository, SiteReviewRepository>();
@@ -213,6 +217,7 @@ public static class ConfigureServices
         services.AddScoped<ISiteTokenService, SiteTokenService>();
         services.AddScoped<ISiteAuthService, SiteAuthService>();
         services.AddScoped<ISiteWatchProgressService, SiteWatchProgressService>();
+        services.AddScoped<ISiteWatchedService, SiteWatchedService>();
         services.AddScoped<ISiteBadgeRepository, SiteBadgeRepository>();
         services.AddScoped<ISiteBadgeService, SiteBadgeService>();
         services.AddScoped<ISiteProfileService, SiteProfileService>();
@@ -225,6 +230,7 @@ public static class ConfigureServices
 
         services.AddHostedService<BackgroundJobQueueWorker>();
         services.AddHostedService<ContentCacheSyncWorker>();
+        services.AddHostedService<WatchedBackfillWorker>();
 
 		return services;
 	}

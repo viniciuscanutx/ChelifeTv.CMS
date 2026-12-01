@@ -47,6 +47,9 @@ public sealed class SeriesRepository(IOptions<DBSettings> options)
         return response;
     }
 
+    public async Task<SeriesEntity?> GetWithEpisodesAsync(string id)
+      => await _collection.Find(r => r.Id == id).FirstOrDefaultAsync();
+
     public async Task<PagedList<SeriesEntity>> GetByFilterAsync(GetSeriesByFilterRequestDto dto)
     {
         Expression<Func<SeriesEntity, bool>> filterExpression = dto.Filter switch

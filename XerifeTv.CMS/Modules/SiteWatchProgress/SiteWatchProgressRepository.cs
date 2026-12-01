@@ -30,6 +30,9 @@ public sealed class SiteWatchProgressRepository(IOptions<DBSettings> options)
             .FirstOrDefaultAsync();
     }
 
+    public Task<List<WatchProgressEntity>> GetAllAsync()
+        => _collection.Find(_ => true).ToListAsync();
+
     public async Task DeleteBySiteUserAndContentAsync(string siteUserId, string contentId)
     {
         await _collection.DeleteOneAsync(r => r.SiteUserId == siteUserId && r.ContentId == contentId);

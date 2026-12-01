@@ -8,4 +8,5 @@ public interface ISiteWatchProgressRepository : IBaseRepository<WatchProgressEnt
     Task<IEnumerable<WatchProgressEntity>> GetBySiteUserIdAsync(string siteUserId, int limit);
     Task<WatchProgressEntity?> GetBySiteUserAndContentAsync(string siteUserId, string contentId);
     Task DeleteBySiteUserAndContentAsync(string siteUserId, string contentId);
+    Task<List<WatchProgressEntity>> GetAllAsync();
 }
