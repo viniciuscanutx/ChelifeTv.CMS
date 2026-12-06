@@ -999,3 +999,26 @@ html {
   background-color: #212529;
   border-color: #495057;
 }
+
+/* ---------------------------------------------------------------- */
+/* Logos ChelifeTV — login e sidebar */
+/* ---------------------------------------------------------------- */
+.login-logo {
+  width: 12rem;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+
+.sidebar-logo {
+  width: 6rem;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+@media (max-width: 575.98px) {
+  .sidebar-logo {
+    width: 6rem;
+  }
+}
