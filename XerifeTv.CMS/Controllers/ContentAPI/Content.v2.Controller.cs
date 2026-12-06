@@ -5,12 +5,14 @@ using XerifeTv.CMS.Modules.Abstractions.Interfaces;
 using XerifeTv.CMS.Modules.Common;
 using XerifeTv.CMS.Modules.Content.Dtos.Response;
 using XerifeTv.CMS.Modules.Content.Interfaces;
+using XerifeTv.CMS.Shared.Filters;
 
 namespace XerifeTv.CMS.Controllers.ContentAPI;
 
 [Route("Api/Content/v2")]
 [ApiController]
 [EnableCors("AuthApi")]
+[RequireAppApiKey]
 public class ContentV2Controller(
     IContentV2Service _service,
     ICreditsService _creditsService,

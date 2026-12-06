@@ -8,6 +8,7 @@ using XerifeTv.CMS.Modules.CatalogProvider.Interfaces;
 using XerifeTv.CMS.Modules.Media.Delivery.Dtos.Request;
 using XerifeTv.CMS.Modules.Media.Delivery.Dtos.Response;
 using XerifeTv.CMS.Modules.Media.Delivery.Intefaces;
+using XerifeTv.CMS.Shared.Filters;
 using XerifeTv.CMS.Shared.Helpers;
 
 namespace XerifeTv.CMS.Controllers;
@@ -204,6 +205,7 @@ public class MediaDeliveryProfilesController(
     }
 
     [AllowAnonymous]
+    [RequireAppApiKey]
     [HttpGet]
     public async Task<IActionResult> ResolveUrlMdp(string mp, string mdp)
     {
@@ -228,6 +230,7 @@ public class MediaDeliveryProfilesController(
     }
 
     [AllowAnonymous]
+    [RequireAppApiKey]
     [HttpGet]
     public async Task<IActionResult> ResolveUrlFx(string uf, string sf, bool fr = false)
     {
@@ -249,6 +252,7 @@ public class MediaDeliveryProfilesController(
     /// entao o Render nao fica no caminho do video.
     /// </summary>
     [AllowAnonymous]
+    [RequireAppApiKey]
     [HttpGet]
     public async Task<IActionResult> ResolveUrlFxRaw(string uf, string sf, bool fr = false)
     {
@@ -264,6 +268,7 @@ public class MediaDeliveryProfilesController(
     /// sem probe e sem proxy. O app busca o catalogo no aparelho (IP do celular).
     /// </summary>
     [AllowAnonymous]
+    [RequireAppApiKey]
     [HttpGet]
     public async Task<IActionResult> ResolveUrlMdpRaw(string mp, string mdp)
     {
