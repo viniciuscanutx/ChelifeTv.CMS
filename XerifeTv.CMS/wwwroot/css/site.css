@@ -1010,6 +1010,16 @@ html {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
 }
 
+/* Logo do login conforme o tema */
+.login-logo--on-dark,
+[data-bs-theme="dark"] .login-logo--on-light {
+  display: none;
+}
+
+[data-bs-theme="dark"] .login-logo--on-dark {
+  display: inline;
+}
+
 .sidebar-logo {
   width: 5rem;
   height: auto;
