@@ -2,9 +2,15 @@
 @using XerifeTv.CMS.Modules.Abstractions.Interfaces
 @using XerifeTv.CMS.Modules.User.Enums
 @inject ISystemSettingsService SystemSettingsService
+@inject IConfiguration Configuration
+@inject XerifeTv.CMS.Modules.CatalogProvider.Interfaces.ICatalogProviderService CatalogProviderService
 
 @{
     bool isBatchNameSearchDefault = SystemSettingsService.GetDefaultImdbSearchMode() == EImdbSearchMode.NAME;
+    var batchStreamCatalogBaseUrl = (Configuration["StreamCatalog:BaseUrl"] ?? string.Empty).TrimEnd('/');
+    var batchCatalogProviders = (await CatalogProviderService.GetAllAsync(isIncludeDisabled: false)).Data
+        ?? Enumerable.Empty<XerifeTv.CMS.Modules.CatalogProvider.Dtos.Response.GetCatalogProviderResponseDto>();
+    bool hasBatchCatalogBase = batchCatalogProviders.Any() || !string.IsNullOrWhiteSpace(batchStreamCatalogBaseUrl);
 }
 
 <div class="modal fade"
@@ -114,6 +120,58 @@
                         </div>
                     </div>
                 </div>
+
+                @if (hasBatchCatalogBase)
+                {
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <div class="card border-success-subtle bg-success-subtle p-3">
+                                <h6 class="fw-bold text-success-emphasis mb-1">
+                                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Links pelo provedor (opcional)
+                                </h6>
+                                <p id="batch_movie_catalog_hint" class="text-muted mb-3" style="font-size: 12px;"></p>
+
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-6">
+                                        <label for="batch_movie_catalogProvider" class="form-label mb-1" style="font-size: 13px;">Provedor do catálogo</label>
+                                        <select id="batch_movie_catalogProvider" class="form-select form-select-sm">
+                                            @if (!batchCatalogProviders.Any())
+                                            {
+                                                <option value="@batchStreamCatalogBaseUrl" data-id-type="imdb" selected>Padrão</option>
+                                            }
+                                            @foreach (var p in batchCatalogProviders)
+                                            {
+                                                if (p.IsDefault)
+                                                {
+                                                    <option value="@p.BaseUrl" data-id-type="@p.IdType" selected>@p.Name</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@p.BaseUrl" data-id-type="@p.IdType">@p.Name</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+
+                                    <div class="col-6" id="batch_movie_catalogTarget_col">
+                                        <label for="batch_movie_catalogTarget" class="form-label mb-1" style="font-size: 13px;">Aplicar em</label>
+                                        <select id="batch_movie_catalogTarget" class="form-select form-select-sm">
+                                            <option value="primary" selected>Links Primários</option>
+                                            <option value="secondary">Segundo Link (Legendado)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center mt-3 gap-2">
+                                    <small id="batch_movie_catalog_feedback" role="status" aria-live="polite" style="font-size: 12px;"></small>
+                                    <button type="button" id="batch_movie_catalog_btn" class="btn btn-sm btn-success flex-shrink-0">
+                                        <i class="fa-solid fa-list-ol me-1"></i> Gerar e preencher
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 <div data-batch-mode-panel="ids" class="@(isBatchNameSearchDefault ? "d-none" : "")">
                     <div class="row mb-3">
@@ -226,6 +284,14 @@
         const titleSearchResults = document.getElementById('batch_titleSearchResults');
         const selectedMoviesList = document.getElementById('batch_selectedMoviesList');
         const form = document.getElementById('batchMoviesForm');
+        const streamFormatSelect = document.getElementById('batch_movie_videoStreamFormat');
+        const altVideoUrlsTextarea = document.getElementById('batch_movie_alternativeVideoUrlsText');
+        const catalogProvider = document.getElementById('batch_movie_catalogProvider');
+        const catalogTarget = document.getElementById('batch_movie_catalogTarget');
+        const catalogTargetCol = document.getElementById('batch_movie_catalogTarget_col');
+        const catalogHint = document.getElementById('batch_movie_catalog_hint');
+        const catalogFeedback = document.getElementById('batch_movie_catalog_feedback');
+        const catalogBtn = document.getElementById('batch_movie_catalog_btn');
 
         let currentMode = '@(isBatchNameSearchDefault ? "name" : "ids")';
         let selectedMovies = [];
@@ -262,8 +328,107 @@
                 } else {
                     imdbIdsTextarea.setAttribute('required', 'required');
                 }
+
+                syncCatalogGenerator();
             });
         });
+
+        // Mesma normalização do BatchAddMoviesAsync (corta extensão, número vira tt)
+        function normalizeImdbId(value) {
+            let imdbId = String(value || '').trim();
+            if (imdbId.includes('.')) imdbId = imdbId.split('.')[0];
+            return /^\d+$/.test(imdbId) ? `tt${imdbId}` : imdbId;
+        }
+
+        function getProviderIdType(option) {
+            return String(option?.dataset.idType || 'imdb').toLowerCase();
+        }
+
+        function buildCatalogUrl(baseUrl, idType, movie) {
+            if (idType === 'tmdb') return movie.tmdbId ? `${baseUrl}/api/gaiaflix-movie-source?id=${movie.tmdbId}` : '';
+            return movie.imdbId ? `${baseUrl}/stream/movie/${movie.imdbId}.json` : '';
+        }
+
+        function setCatalogFeedback(message, isError) {
+            catalogFeedback.textContent = message;
+            catalogFeedback.className = isError ? 'text-danger' : 'text-success-emphasis';
+        }
+
+        function selectMp4Format() {
+            const mp4Option = Array.from(streamFormatSelect.options).find(o => o.value.toLowerCase() === 'mp4');
+            if (mp4Option) streamFormatSelect.value = mp4Option.value;
+        }
+
+        // Modo IDs só tem IMDB: provedores TMDB ficam desabilitados
+        function syncCatalogGenerator() {
+            if (!catalogProvider) return;
+
+            const isIdsMode = currentMode === 'ids';
+            Array.from(catalogProvider.options).forEach(option => {
+                option.disabled = isIdsMode && getProviderIdType(option) === 'tmdb';
+            });
+
+            if (catalogProvider.selectedOptions[0]?.disabled) {
+                const firstEnabled = Array.from(catalogProvider.options).find(o => !o.disabled);
+                if (firstEnabled) catalogProvider.value = firstEnabled.value;
+            }
+
+            catalogTargetCol.classList.toggle('d-none', !isIdsMode);
+            catalogHint.textContent = isIdsMode
+                ? 'Gera um link por ID colado em "IDs do IMDB", na mesma ordem: {provedor}/stream/movie/{imdb}.json. Provedores TMDB só funcionam em "Buscar por Nome".'
+                : 'Preenche o link de cada filme da lista abaixo com o provedor escolhido.';
+            setCatalogFeedback('', false);
+        }
+
+        function generateLinksFromImdbIds(baseUrl, idType) {
+            const imdbIds = imdbIdsTextarea.value.split(/\r?\n/).map(normalizeImdbId).filter(Boolean);
+            if (imdbIds.length === 0) {
+                setCatalogFeedback('Cole os IDs do IMDB antes de gerar.', true);
+                return;
+            }
+
+            const isSecondary = catalogTarget.value === 'secondary';
+            const textarea = isSecondary ? altVideoUrlsTextarea : videoUrlsTextarea;
+            textarea.value = imdbIds.map(imdbId => buildCatalogUrl(baseUrl, idType, { imdbId })).join('\n');
+
+            selectMp4Format();
+            setCatalogFeedback(`${imdbIds.length} link(s) gerado(s) em "${isSecondary ? 'Segundo Link' : 'Links Primários'}".`, false);
+        }
+
+        function generateLinksForSelectedMovies(baseUrl, idType) {
+            if (selectedMovies.length === 0) {
+                setCatalogFeedback('Adicione filmes à lista antes de gerar.', true);
+                return;
+            }
+
+            selectedMovies = selectedMovies.map(movie => ({
+                ...movie,
+                videoUrl: buildCatalogUrl(baseUrl, idType, movie) || movie.videoUrl
+            }));
+            renderSelectedMovies();
+
+            selectMp4Format();
+            setCatalogFeedback(`${selectedMovies.length} link(s) preenchido(s) na lista.`, false);
+        }
+
+        catalogBtn?.addEventListener('click', function () {
+            const option = catalogProvider.selectedOptions[0];
+            const baseUrl = String(option && !option.disabled ? option.value : '').replace(/\/$/, '');
+            if (!baseUrl) {
+                setCatalogFeedback('Nenhum provedor de catálogo disponível para este modo.', true);
+                return;
+            }
+
+            const idType = getProviderIdType(option);
+            if (currentMode === 'ids') generateLinksFromImdbIds(baseUrl, idType);
+            else generateLinksForSelectedMovies(baseUrl, idType);
+        });
+
+        catalogProvider?.addEventListener('change', function () {
+            setCatalogFeedback('', false);
+        });
+
+        syncCatalogGenerator();
 
         function renderSelectedMovies() {
             syncHiddenFields();
