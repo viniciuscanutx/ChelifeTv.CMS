@@ -18,6 +18,7 @@ public class ContentV2Controller(
     ICreditsService _creditsService,
     IDetailsService _detailsService,
     IPeopleService _peopleService,
+    IEpisodeIntroService _episodeIntroService,
     ILogger<ContentV2Controller> _logger,
     ICacheService _cacheService) : ControllerBase
 {
@@ -300,6 +301,17 @@ public class ContentV2Controller(
     {
         _logger.LogInformation("Request Content API v2 /series/{seriesId}/seasons/{seasonNumber}/details", seriesId, seasonNumber);
         return await DetailsResponseAsync($"content_v2_series_season_details_{seriesId}_{seasonNumber}", () => _detailsService.GetSeasonDetailsAsync(seriesId, seasonNumber), d => d.IsEmpty);
+    }
+
+    [HttpGet]
+    [Route("series/{seriesId}/seasons/{seasonNumber:int}/episodes/{episodeNumber:int}/intro")]
+    public async Task<IActionResult> EpisodeIntro(string seriesId, int seasonNumber, int episodeNumber, [FromQuery] int durationSeconds = 0)
+    {
+        _logger.LogInformation("Request Content API v2 /series/{seriesId}/seasons/{seasonNumber}/episodes/{episodeNumber}/intro", seriesId, seasonNumber, episodeNumber);
+        return await DetailsResponseAsync(
+            $"content_v2_episode_intro_{seriesId}_{seasonNumber}_{episodeNumber}_{durationSeconds}",
+            () => _episodeIntroService.GetEpisodeIntroAsync(seriesId, seasonNumber, episodeNumber, durationSeconds),
+            d => d.IsEmpty);
     }
 
     [HttpGet]

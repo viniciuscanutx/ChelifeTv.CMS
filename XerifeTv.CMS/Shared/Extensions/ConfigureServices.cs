@@ -21,15 +21,19 @@ using XerifeTv.CMS.Modules.Channel.Interfaces;
 using XerifeTv.CMS.Modules.Content;
 using XerifeTv.CMS.Modules.Content.Credits;
 using XerifeTv.CMS.Modules.Content.Details;
+using XerifeTv.CMS.Modules.Content.Intro;
 using XerifeTv.CMS.Modules.Content.People;
 using XerifeTv.CMS.Modules.Person;
 using XerifeTv.CMS.Modules.Person.Interfaces;
 using XerifeTv.CMS.Modules.Content.Interfaces;
 using XerifeTv.CMS.Modules.Dashboard;
 using XerifeTv.CMS.Modules.Dashboard.Interfaces;
+using XerifeTv.CMS.Modules.EpisodeIntro;
+using XerifeTv.CMS.Modules.EpisodeIntro.Interfaces;
 using XerifeTv.CMS.Modules.Franchise;
 using XerifeTv.CMS.Modules.Franchise.Interfaces;
 using XerifeTv.CMS.Modules.Integrations.Imdb.Services;
+using XerifeTv.CMS.Modules.Integrations.IntroDb.Services;
 using XerifeTv.CMS.Modules.Integrations.Webhook;
 using XerifeTv.CMS.Modules.Integrations.Webhook.Interfaces;
 using XerifeTv.CMS.Modules.LinkTemplate;
@@ -100,6 +104,7 @@ public static class ConfigureServices
 		services.AddScoped<IMovieRepository, MovieRepository>();
 		services.AddScoped<ISeriesRepository, SeriesRepository>();
 		services.AddScoped<IPersonRepository, PersonRepository>();
+		services.AddScoped<IEpisodeIntroRepository, EpisodeIntroRepository>();
 		services.AddScoped<IChannelRepository, ChannelRepository>();
 		services.AddScoped<IFranchiseRepository, FranchiseRepository>();
 		services.AddScoped<IUserRepository, UserRepository>();
@@ -135,6 +140,7 @@ public static class ConfigureServices
         services.AddScoped<ICreditsService, CreditsService>();
         services.AddScoped<IDetailsService, DetailsService>();
         services.AddScoped<IPeopleService, PeopleService>();
+        services.AddScoped<IEpisodeIntroService, EpisodeIntroService>();
         services.AddScoped<IUserService, UserService>();
 		services.AddScoped<ITokenService, TokenService>();
 		services.AddScoped<IAuthService, AuthService>();
@@ -150,6 +156,12 @@ public static class ConfigureServices
 		services.AddScoped<ISpreadsheetBatchImporter<ISeriesService>, SeriesSpreadsheetImporter>();
 		services.AddScoped<IEpisodesImporter, EpisodesImdbImporter>();
 		services.AddScoped<IImdbService, ImdbService>();
+		services.AddScoped<IIntroDbService, IntroDbService>();
+		services.AddHttpClient(IntroDbService.HttpClientName, client =>
+		{
+			client.BaseAddress = new Uri("https://api.theintrodb.org/v4/");
+			client.Timeout = TimeSpan.FromSeconds(10);
+		});
 		services.AddScoped<IBackgroundJobQueueRepository, BackgroundJobQueueRepository>();
 		services.AddScoped<IBackgroundJobQueueService, BackgroundJobQueueService>();
 		services.AddScoped<ILoginStrategy, BasicLoginStrategy>();

@@ -25,5 +25,6 @@ public enum ECollection
     PEOPLE,
     SITE_FRIENDSHIPS,
     SITE_WATCHED,
-    MIGRATIONS
+    MIGRATIONS,
+    EPISODE_INTROS
 }
