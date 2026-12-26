@@ -80,6 +80,27 @@
     }
     .video-js .vjs-fonte-menu-button .vjs-icon-placeholder:before { content: none; }
     .video-js .vjs-fonte-menu-button .vjs-menu-content { max-height: 20em; }
+
+    /* Canal ao vivo: selo no lugar da barra, do tempo, dos saltos e da velocidade */
+    .video-js.is-live-channel .vjs-progress-control,
+    .video-js.is-live-channel .vjs-time-control,
+    .video-js.is-live-channel .vjs-playback-rate,
+    .video-js.is-live-channel [class*="vjs-skip-"] { display: none !important; }
+    .video-js.is-live-channel .vjs-live-control {
+        display: flex !important;
+        align-items: center;
+        flex: auto;
+        font-weight: 600;
+    }
+    .video-js.is-live-channel .vjs-live-display::before {
+        content: "";
+        display: inline-block;
+        width: .7em;
+        height: .7em;
+        margin-right: .5em;
+        border-radius: 50%;
+        background: #e50914;
+    }
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.19/dist/hls.min.js"></script>
@@ -255,7 +276,7 @@
             canHandleSource: source => canPlay(source.type),
             handleSource(source, tech) {
                 destroyHls()
-                const hls = new Hls()
+                const hls = new Hls({ liveDurationInfinity: true })
                 // Erro fatal vira erro do player, que já cai no fallback de fontes
                 hls.on(Hls.Events.ERROR, (_, data) => {
                     if (data.fatal && hls === currentHls) player.error({ code: 4, message: data.details })
@@ -849,7 +870,9 @@
 
             if (!player) {
                 registerHlsJsSourceHandler()
+                videojs.addLanguage('pt-BR', { 'LIVE': 'AO VIVO', 'Stream Type': 'Tipo de transmissão' })
                 player = videojs('player', {
+                    language: 'pt-BR',
                     controls: true,
                     preload: 'auto',
                     playbackRates: [0.5, 1, 1.25, 1.5, 2],
@@ -889,6 +912,7 @@
             currentLegResolver = button.getAttribute('data-bs-video-alternative-resolver')
             currentSubtitleUrl = button.getAttribute('data-bs-video-subtitle') || null
             useHlsJs = button.hasAttribute('data-bs-video-live')
+            player.toggleClass('is-live-channel', useHlsJs)
             currentSourceUrl = null
             removeSubtitleTrack()
             updateSourceMenu([])

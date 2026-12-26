@@ -96,13 +96,13 @@ public class MediaDeliveryProfilesController(
 
     [Authorize(Roles = "admin, common")]
     [HttpGet]
-    public async Task<IActionResult> ResolveUrlFixed(string urlFixed, string streamFormat, bool followRedirect = false, bool isCached = true)
+    public async Task<IActionResult> ResolveUrlFixed(string urlFixed, string streamFormat, bool followRedirect = false, bool isCached = true, bool isLive = false)
     {
         // Cache curto do catálogo resolvido: o 1o play bate no froststream (via Worker proxy),
         // os próximos vêm da memória - menos exposição ao 403 e menos latência. TTL fica bem
         // abaixo do max-age=3600 que o froststream marca no catálogo, então os tokens das
         // URLs ainda são válidos quando servidos do cache.
-        var cacheKey = $"resolve-url-fixed:{urlFixed.Trim().ToLowerInvariant()}:{streamFormat}:{followRedirect}";
+        var cacheKey = $"resolve-url-fixed:{urlFixed.Trim().ToLowerInvariant()}:{streamFormat}:{followRedirect}{(isLive ? ":live" : "")}";
         var responseCache = _cacheService.GetValue<GetResolveUrlResponseDto?>(cacheKey);
 
         if (responseCache != null && isCached)
@@ -113,9 +113,14 @@ public class MediaDeliveryProfilesController(
         if (response.IsFailure)
             return StatusCode(int.Parse(response.Error.Code), response.Error.Description);
 
-        _cacheService.SetValue<GetResolveUrlResponseDto?>(cacheKey, response.Data);
+        // Token do redirect expira em segundos: o proxy parte sempre do link original
+        var data = isLive && followRedirect && IsHttpHls(response.Data!)
+            ? new GetResolveUrlResponseDto(BuildLiveHlsProxyUrl(urlFixed.Trim()), "hls")
+            : response.Data;
 
-        return Ok(response.Data);
+        _cacheService.SetValue<GetResolveUrlResponseDto?>(cacheKey, data);
+
+        return Ok(data);
     }
 
     // O navegador do admin busca o catálogo (.json) direto do froststream - IP residencial
@@ -510,6 +515,95 @@ public class MediaDeliveryProfilesController(
     {
         var encryptedUrl = CryptographyHelper.Encrypt(url, _configuration["SecuritySettings:ContentEncryptionKey"]!);
         return $"{GetPublicBaseUrl()}/MediaDeliveryProfiles/StreamGaiaflixHls/playlist.m3u8?u={Uri.EscapeDataString(encryptedUrl)}";
+    }
+
+    // Playlist ao vivo: renova o token no link original a cada recarga do player
+    [AllowAnonymous]
+    [HttpGet("MediaDeliveryProfiles/StreamLiveHls/{fileName}")]
+    public async Task<IActionResult> StreamLiveHls(string fileName, string u)
+    {
+        string url;
+        try
+        {
+            url = CryptographyHelper.Decrypt(u, _configuration["SecuritySettings:ContentEncryptionKey"]!);
+        }
+        catch
+        {
+            return BadRequest();
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var targetUri)
+            || (targetUri.Scheme != Uri.UriSchemeHttp && targetUri.Scheme != Uri.UriSchemeHttps))
+            return BadRequest();
+
+        try
+        {
+            using var upstreamResponse = await GetFollowingRedirectsAsync(targetUri, HttpContext.RequestAborted);
+
+            if (!upstreamResponse.IsSuccessStatusCode)
+                return StatusCode(502); // 403/404 virariam redirect no UseStatusCodePages
+
+            var manifest = await upstreamResponse.Content.ReadAsStringAsync(HttpContext.RequestAborted);
+            var manifestUri = upstreamResponse.RequestMessage?.RequestUri ?? targetUri;
+
+            Response.Headers.CacheControl = "no-cache, no-store";
+            return Content(
+                HlsManifestHelper.RewriteUris(manifest, manifestUri, BuildLiveHlsItemUrl),
+                "application/vnd.apple.mpegurl",
+                System.Text.Encoding.UTF8);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning($"Failed to fetch live HLS from {targetUri.Host}: {ex.Message}");
+            return StatusCode(502);
+        }
+    }
+
+    private const int MaxDowngradeRedirects = 5;
+
+    // O HttpClient não segue redirect de https para http sozinho
+    private async Task<HttpResponseMessage> GetFollowingRedirectsAsync(Uri targetUri, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+
+        var client = _httpClientFactory.CreateClient(StreamHttpClientName);
+        var response = await client.GetAsync(targetUri, timeout.Token);
+
+        for (var hop = 0; hop < MaxDowngradeRedirects; hop++)
+        {
+            if ((int)response.StatusCode is < 300 or > 399 || response.Headers.Location is not { } location)
+                break;
+
+            var nextUri = new Uri(response.RequestMessage?.RequestUri ?? targetUri, location);
+            response.Dispose();
+            response = await client.GetAsync(nextUri, timeout.Token);
+        }
+
+        return response;
+    }
+
+    private static bool IsHttpHls(GetResolveUrlResponseDto data)
+        => (data.StreamFormat is "hls" or "m3u8")
+            && Uri.TryCreate(data.Url, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttp;
+
+    private string BuildLiveHlsItemUrl(Uri uri)
+        => HlsManifestHelper.IsPlaylist(uri)
+            ? BuildLiveHlsProxyUrl(uri.AbsoluteUri)
+            : BuildEncryptedProxyUrl("StreamMedia/segment.ts", uri.AbsoluteUri);
+
+    private string BuildLiveHlsProxyUrl(string url)
+        => BuildEncryptedProxyUrl("StreamLiveHls/playlist.m3u8", url);
+
+    private string BuildEncryptedProxyUrl(string route, string url)
+    {
+        var encryptedUrl = CryptographyHelper.Encrypt(url, _configuration["SecuritySettings:ContentEncryptionKey"]!);
+        return $"{GetPublicBaseUrl()}/MediaDeliveryProfiles/{route}?u={Uri.EscapeDataString(encryptedUrl)}";
     }
 
     private string GetPublicBaseUrl()
