@@ -1,0 +1,74 @@
+﻿<div class="modal fade"
+     id="importFromM3uModal"
+     tabindex="-1"
+     aria-labelledby="importFromM3uModal-Label"
+     aria-hidden="true"
+     data-bs-backdrop="static">
+
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h1 class="modal-title fs-5" id="importFromM3uModal-Label">Importar canais de lista M3U</h1>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+
+            <div class="modal-body">
+                <label for="m3uFile" class="form-label">Arquivo .m3u ou .m3u8</label>
+                <input id="m3uFile" type="file" class="form-control" accept=".m3u,.m3u8,.txt">
+
+                <div id="m3uMessage" class="alert mt-3 mb-0 d-none" role="status"></div>
+
+                <div id="m3uPreview" class="d-none mt-3">
+                    <p id="m3uSummary" class="small text-body-secondary mb-3" aria-live="polite"></p>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <input id="m3uSearch" type="search" class="form-control" placeholder="Buscar canal..." aria-label="Buscar canal">
+                        </div>
+                        <div class="col-md-4">
+                            <select id="m3uGroup" class="form-select" aria-label="Filtrar por categoria"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="m3uStatus" class="form-select" aria-label="Filtrar por situação">
+                                <option value="">Todas as situações</option>
+                                <option value="new">Novos</option>
+                                <option value="existing">Já cadastrados</option>
+                                <option value="repeated">Repetidos na lista</option>
+                                <option value="logo-ok">Logo funcionando</option>
+                                <option value="logo-broken">Logo com problema</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">
+                                        <input id="m3uSelectAll" type="checkbox" class="form-check-input" aria-label="Selecionar todos os canais do filtro">
+                                    </th>
+                                    <th scope="col">Logo</th>
+                                    <th scope="col">Canal</th>
+                                    <th scope="col">Categoria</th>
+                                    <th scope="col">Situação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="m3uRows"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-center align-items-center gap-3">
+                        <button id="m3uPrev" type="button" class="btn btn-sm btn-outline-secondary">Anterior</button>
+                        <span id="m3uPage" class="small"></span>
+                        <button id="m3uNext" type="button" class="btn btn-sm btn-outline-secondary">Próxima</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer d-flex justify-content-between">
+                <span id="m3uSelectedCount" class="small" aria-live="polite">Nenhum canal selecionado</span>
+                <button id="m3uSubmit" type="button" class="btn btn-success" disabled>Cadastrar selecionados</button>
+            </div>
+        </div>
+    </div>
+</div>

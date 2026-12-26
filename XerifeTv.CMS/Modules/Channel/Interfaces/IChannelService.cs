@@ -12,4 +12,6 @@ public interface IChannelService
     Task<Result<string>> UpdateAsync(UpdateChannelRequestDto dto);
     Task<Result<bool>> DeleteAsync(string id);
     Task<Result<PagedList<GetChannelResponseDto>>> GetByFilterAsync(GetChannelsByFilterRequestDto dto);
+    Task<Result<IReadOnlyCollection<ExistingChannelResponseDto>>> GetExistingAsync();
+    Task<Result<ImportChannelsResponseDto>> ImportAsync(ImportChannelsRequestDto dto);
 }

@@ -18,6 +18,11 @@
     @await Html.PartialAsync("_ImportFromExcelModal")
 }
 
+@if (Model?.ChannelDto is null)
+{
+    @await Html.PartialAsync("_ImportFromM3uModal")
+}
+
 <div class="container">
     <header>
         <div class="d-flex justify-content-between">
@@ -30,14 +35,24 @@
                 </span>
             </div>
 
-            @if (Model?.ChannelDto is null && SystemSettingsService.IsChannelsSpreadsheetImportEnabled())
+            @if (Model?.ChannelDto is null)
             {
                 <div class="d-none d-lg-flex align-items-center gap-3">
-                    <button class="btn btn-sm btn-success d-flex justify-content-center align-items-center gap-2 shadow-none"
+                    <button type="button"
+                            class="btn btn-sm btn-primary d-flex justify-content-center align-items-center gap-2 shadow-none"
                             data-bs-toggle="modal"
-                            data-bs-target="#importFromExcelModal">
-                        <i class="fa-regular fa-file-excel"></i> Importar
+                            data-bs-target="#importFromM3uModal">
+                        <i class="fa-solid fa-list-ul"></i> Importar lista M3U
                     </button>
+
+                    @if (SystemSettingsService.IsChannelsSpreadsheetImportEnabled())
+                    {
+                        <button class="btn btn-sm btn-success d-flex justify-content-center align-items-center gap-2 shadow-none"
+                                data-bs-toggle="modal"
+                                data-bs-target="#importFromExcelModal">
+                            <i class="fa-regular fa-file-excel"></i> Importar
+                        </button>
+                    }
                 </div>
             }
         </div>
@@ -174,4 +189,9 @@
     <script>
         initVideoSetting('channel');
     </script>
+
+    @if (Model?.ChannelDto is null)
+    {
+        <script src="~/js/import-m3u-channels.js" asp-append-version="true"></script>
+    }
 }

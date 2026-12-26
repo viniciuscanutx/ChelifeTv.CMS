@@ -154,5 +154,33 @@ public class ChannelsController(
 
         return BadRequest(response.Error.Description ?? string.Empty);
     }
-}
 
+    [Authorize(Roles = "admin, common")]
+    [HttpGet]
+    public async Task<IActionResult> Existing()
+    {
+        var response = await _service.GetExistingAsync();
+
+        return response.IsSuccess
+            ? Ok(response.Data)
+            : BadRequest(response.Error.Description ?? string.Empty);
+    }
+
+    [Authorize(Roles = "admin, common")]
+    [HttpPost]
+    public async Task<IActionResult> Import([FromBody] ImportChannelsRequestDto dto)
+    {
+        if (dto?.Channels is null || dto.Channels.Count == 0) return BadRequest("Nenhum canal selecionado");
+
+        var response = await _service.ImportAsync(dto);
+
+        if (response.IsFailure)
+            return BadRequest(response.Error.Description ?? string.Empty);
+
+        var createdCount = response.Data!.CreatedCount;
+        _logger.LogInformation($"{User.Identity?.Name} imported {createdCount} channels from M3U");
+        await _activityLogService.LogAsync(User.Identity?.Name ?? "desconhecido", "Canais", "created", $"importou {createdCount} canais por lista M3U");
+
+        return Ok(response.Data);
+    }
+}

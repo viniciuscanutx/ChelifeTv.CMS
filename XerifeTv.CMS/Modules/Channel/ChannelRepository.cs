@@ -7,6 +7,7 @@ using XerifeTv.CMS.Modules.Channel.Enums;
 using XerifeTv.CMS.Modules.Channel.Interfaces;
 using XerifeTv.CMS.Modules.Abstractions.Repositories;
 using XerifeTv.CMS.Modules.Channel.Dtos.Request;
+using XerifeTv.CMS.Modules.Channel.Dtos.Response;
 using XerifeTv.CMS.Modules.Common;
 using XerifeTv.CMS.Modules.Common.Dtos;
 
@@ -15,6 +16,18 @@ namespace XerifeTv.CMS.Modules.Channel;
 public sealed class ChannelRepository(IOptions<DBSettings> options)
   : BaseRepository<ChannelEntity>(ECollection.CHANNELS, options), IChannelRepository
 {
+    public async Task<IReadOnlyCollection<ExistingChannelResponseDto>> GetExistingAsync()
+    {
+        var channels = await _collection.Find(_ => true)
+          .Project(r => new { r.Title, r.Video })
+          .ToListAsync();
+
+        return [.. channels.Select(c => new ExistingChannelResponseDto(c.Title, c.Video?.Url))];
+    }
+
+    public async Task CreateManyAsync(IReadOnlyCollection<ChannelEntity> entities)
+      => await _collection.InsertManyAsync(entities);
+
     public async Task<PagedList<ChannelEntity>> GetByFilterAsync(GetChannelsByFilterRequestDto dto)
     {
         Expression<Func<ChannelEntity, bool>> filterExpression = dto.Filter switch

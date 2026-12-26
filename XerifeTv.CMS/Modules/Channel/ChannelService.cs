@@ -145,4 +145,52 @@ public sealed class ChannelService(
             return Result<PagedList<GetChannelResponseDto>>.Failure(error);
         }
     }
+
+    public async Task<Result<IReadOnlyCollection<ExistingChannelResponseDto>>> GetExistingAsync()
+    {
+        try
+        {
+            return Result<IReadOnlyCollection<ExistingChannelResponseDto>>.Success(await _repository.GetExistingAsync());
+        }
+        catch (Exception ex)
+        {
+            var error = new Error("500", ex.InnerException?.Message ?? ex.Message);
+            return Result<IReadOnlyCollection<ExistingChannelResponseDto>>.Failure(error);
+        }
+    }
+
+    // Cadastra em lote, sem webhook por canal; repetidos e inválidos são pulados
+    public async Task<Result<ImportChannelsResponseDto>> ImportAsync(ImportChannelsRequestDto dto)
+    {
+        try
+        {
+            var existing = await _repository.GetExistingAsync();
+            var titles = existing.Select(c => c.Title.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var urls = existing.Where(c => !string.IsNullOrWhiteSpace(c.Url)).Select(c => c.Url!.Trim()).ToHashSet();
+
+            var newChannels = dto.Channels
+                .Where(IsValidForImport)
+                .Where(c => !titles.Contains(c.Title.Trim()) && !urls.Contains(c.VideoUrl.Trim()))
+                .DistinctBy(c => c.Title.Trim(), StringComparer.OrdinalIgnoreCase)
+                .DistinctBy(c => c.VideoUrl.Trim())
+                .Select(c => c.ToEntity())
+                .ToList();
+
+            if (newChannels.Count > 0)
+                await _repository.CreateManyAsync(newChannels);
+
+            return Result<ImportChannelsResponseDto>.Success(
+                new ImportChannelsResponseDto(newChannels.Count, dto.Channels.Count - newChannels.Count));
+        }
+        catch (Exception ex)
+        {
+            var error = new Error("500", ex.InnerException?.Message ?? ex.Message);
+            return Result<ImportChannelsResponseDto>.Failure(error);
+        }
+    }
+
+    private static bool IsValidForImport(CreateChannelRequestDto channel)
+        => !string.IsNullOrWhiteSpace(channel.Title)
+            && Uri.TryCreate(channel.VideoUrl, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }
