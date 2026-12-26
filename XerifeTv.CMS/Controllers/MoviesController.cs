@@ -237,11 +237,18 @@ public class MoviesController(
             return RedirectToAction("Index");
         }
 
-        var response = await _service.BatchAddMoviesAsync(dto);
+        var errors = new List<string>();
+        var response = await _service.BatchAddMoviesAsync(dto, report =>
+        {
+            if (report.Error != null) errors.Add(report.Error);
+            return Task.CompletedTask;
+        });
 
         TempData["Notification"] = response.IsFailure
             ? MessageViewHelper.ErrorJson(response.Error?.Description ?? string.Empty)
-            : MessageViewHelper.SuccessJson($"{response.Data} filme(s) cadastrado(s)/atualizado(s) com sucesso!");
+            : errors.Count > 0
+                ? MessageViewHelper.AlertJson($"{response.Data} filme(s) cadastrado(s)/atualizado(s). Falharam: {string.Join(" | ", errors.Take(10))}")
+                : MessageViewHelper.SuccessJson($"{response.Data} filme(s) cadastrado(s)/atualizado(s) com sucesso!");
 
         _logger.LogInformation($"{User.Identity?.Name} batch processed {response.Data} movies");
         await _activityLogService.LogAsync(User.Identity?.Name ?? "desconhecido", "Filmes", "batch_created", $"cadastrou/atualizou {response.Data} filme(s) em lote");

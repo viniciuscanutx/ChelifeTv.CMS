@@ -264,10 +264,12 @@ public class BackgroundJobQueueWorker(
 	{
 		int lastPct = -1;
 		BatchProgressReport last = default;
+		var errors = new List<string>();
 
 		Func<BatchProgressReport, Task> onProgress = async report =>
 		{
 			last = report;
+			if (report.Error != null) errors.Add(report.Error);
 			int pct = report.Total > 0 ? (int)(report.Processed * 100L / report.Total) : 100;
 			if (pct == lastPct) return;
 			lastPct = pct;
@@ -299,6 +301,7 @@ public class BackgroundJobQueueWorker(
 				TotalProcessedRecords = total,
 				TotalSuccessfulRecords = success,
 				TotalFailedRecords = total - success < 0 ? 0 : total - success,
+				ErrorList = errors,
 				Status = EBackgroundJobStatus.COMPLETED
 			};
 		}
@@ -311,7 +314,7 @@ public class BackgroundJobQueueWorker(
 				TotalProcessedRecords = last.Processed,
 				TotalSuccessfulRecords = last.Successful,
 				TotalFailedRecords = last.Processed - last.Successful,
-				ErrorList = [result.Error?.Description ?? "Falha no processamento em lote"],
+				ErrorList = errors.Count > 0 ? errors : [result.Error?.Description ?? "Falha no processamento em lote"],
 				Status = EBackgroundJobStatus.FAILED
 			};
 		}

@@ -8,6 +8,7 @@ using XerifeTv.CMS.Modules.Movie.Dtos.Response;
 using XerifeTv.CMS.Modules.Movie.Interfaces;
 using XerifeTv.CMS.Modules.Movie.Specifications;
 
+using XerifeTv.CMS.Modules.Integrations.Imdb.Dtos;
 using XerifeTv.CMS.Modules.Integrations.Imdb.Services;
 
 namespace XerifeTv.CMS.Modules.Movie;
@@ -190,20 +191,22 @@ public sealed class MovieService(
             var imdbIds = (dto.ImdbIdsText ?? string.Empty)
                 .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
+            // Linha em branco conta: mantém cada link no seu filme
             var videoUrls = (dto.VideoUrlsText ?? string.Empty)
-                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries);
 
             var altVideoUrls = (dto.AlternativeVideoUrlsText ?? string.Empty)
-                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries);
 
             var parentalRatings = (dto.ParentalRatingsText ?? string.Empty)
-                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                .Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.TrimEntries);
 
             if (imdbIds.Length == 0)
                 return Result<int>.Failure(new Error("400", "Nenhum IMDB ID fornecido"));
 
             int processedCount = 0;
             int total = imdbIds.Length;
+            var errors = new List<string>();
 
             for (int i = 0; i < imdbIds.Length; i++)
             {
@@ -231,7 +234,32 @@ public sealed class MovieService(
                         parentalRating = parsedRating;
                 }
 
+                string? itemError = null;
                 var existingMovieResponse = await GetByImdbIdAsync(imdbId);
+                Result<GetMovieByImdbResponseDto?>? imdbInfoResult = null;
+
+                if (existingMovieResponse.IsFailure)
+                {
+                    imdbInfoResult = await _imdbService.GetMovieByImdbIdAsync(imdbId);
+
+                    // Número que não existe no IMDB: tenta como ID do TMDB
+                    if (imdbInfoResult.IsFailure && imdbInfoResult.Error.Code == "404" && int.TryParse(rawImdbId, out var tmdbId))
+                    {
+                        var tmdbInfoResult = await _imdbService.GetMovieByTmdbIdAsync(tmdbId);
+                        var resolvedImdbId = tmdbInfoResult.Data?.ImdbId;
+
+                        if (!string.IsNullOrWhiteSpace(resolvedImdbId))
+                        {
+                            // Link gerado pelo provedor usa o ID antigo
+                            videoUrl = videoUrl.Replace($"/{imdbId}.json", $"/{resolvedImdbId}.json");
+                            altVideoUrl = altVideoUrl?.Replace($"/{imdbId}.json", $"/{resolvedImdbId}.json");
+
+                            imdbId = resolvedImdbId;
+                            imdbInfoResult = tmdbInfoResult;
+                            existingMovieResponse = await GetByImdbIdAsync(imdbId);
+                        }
+                    }
+                }
 
                 if (existingMovieResponse.IsSuccess && existingMovieResponse.Data != null)
                 {
@@ -263,26 +291,35 @@ public sealed class MovieService(
 
                     var updateResult = await UpdateAsync(updateDto);
                     if (updateResult.IsSuccess) processedCount++;
+                    else itemError = updateResult.Error.Description;
                 }
                 else
                 {
-                    var imdbInfoResult = await _imdbService.GetMovieByImdbIdAsync(imdbId);
+                    // Sem dados do TMDB não cadastra
+                    if (imdbInfoResult?.Data is null)
+                    {
+                        itemError = $"{imdbId} nao cadastrado: {imdbInfoResult?.Error.Description ?? "sem dados no TMDB"}";
+                        errors.Add(itemError);
+                        if (onProgress != null) await onProgress(new BatchProgressReport(i + 1, total, processedCount, itemError));
+                        continue;
+                    }
 
+                    var movieInfo = imdbInfoResult.Data;
                     var createDto = new CreateMovieRequestDto
                     {
                         ImdbId = imdbId,
-                        Title = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.Title ?? string.Empty) : imdbId,
-                        Synopsis = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.Overview ?? string.Empty) : string.Empty,
-                        Categories = imdbInfoResult.IsSuccess ? string.Join(", ", imdbInfoResult.Data?.Genres.Select(g => g.Name.ToLower()) ?? []) : string.Empty,
-                        PosterUrl = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.PosterUrl ?? string.Empty) : string.Empty,
-                        BannerUrl = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.BannerUrl ?? string.Empty) : string.Empty,
-                        LogoUrl = imdbInfoResult.IsSuccess ? imdbInfoResult.Data?.LogoUrl : null,
-                        ReleaseYear = imdbInfoResult.IsSuccess ? int.Parse(imdbInfoResult.Data?.ReleaseYear ?? "0") : 0,
-                        Review = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.VoteAverage ?? 0) : 0,
+                        Title = movieInfo.Title,
+                        Synopsis = movieInfo.Overview ?? string.Empty,
+                        Categories = string.Join(", ", movieInfo.Genres.Select(g => g.Name.ToLower())),
+                        PosterUrl = movieInfo.PosterUrl,
+                        BannerUrl = movieInfo.BannerUrl,
+                        LogoUrl = movieInfo.LogoUrl,
+                        ReleaseYear = int.Parse(movieInfo.ReleaseYear ?? "0"),
+                        Review = movieInfo.VoteAverage,
                         ParentalRating = parentalRating,
                         VideoUrl = videoUrl,
                         AlternativeVideoUrl = altVideoUrl,
-                        VideoDuration = imdbInfoResult.IsSuccess ? (imdbInfoResult.Data?.DurationInSeconds ?? 0) : 0,
+                        VideoDuration = movieInfo.DurationInSeconds,
                         VideoStreamFormat = dto.VideoStreamFormat,
                         HighQuality = dto.HighQuality,
                         FollowRedirect = dto.FollowRedirect
@@ -290,10 +327,15 @@ public sealed class MovieService(
 
                     var createResult = await CreateAsync(createDto);
                     if (createResult.IsSuccess) processedCount++;
+                    else itemError = createResult.Error.Description;
                 }
 
-                if (onProgress != null) await onProgress(new BatchProgressReport(i + 1, total, processedCount));
+                if (itemError != null) errors.Add(itemError);
+                if (onProgress != null) await onProgress(new BatchProgressReport(i + 1, total, processedCount, itemError));
             }
+
+            if (processedCount == 0 && errors.Count > 0)
+                return Result<int>.Failure(new Error("400", string.Join(" | ", errors.Take(10))));
 
             return Result<int>.Success(processedCount);
         }

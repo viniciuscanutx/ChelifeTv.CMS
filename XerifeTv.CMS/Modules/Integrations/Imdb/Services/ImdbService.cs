@@ -49,7 +49,7 @@ public class ImdbService(IConfiguration _configuration, IHttpClientFactory _http
 
             if (!response.IsSuccessStatusCode)
                 return Result<GetMovieByImdbResponseDto?>.Failure(
-                    new Error("400", $"[{imdbId}] IMDB API retornou: {response.ReasonPhrase}"));
+                    new Error(((int)response.StatusCode).ToString(), $"[{imdbId}] IMDB API retornou: {response.ReasonPhrase}"));
 
             var responseJsonString = await response.Content.ReadAsStringAsync();
             var result = JsonConvert.DeserializeObject<GetMovieByImdbResponseDto>(responseJsonString);
