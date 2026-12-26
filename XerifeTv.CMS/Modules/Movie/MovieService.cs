@@ -271,6 +271,7 @@ public sealed class MovieService(
                         Title = existingMovie.Title,
                         Synopsis = existingMovie.Synopsis,
                         Categories = existingMovie.Categories,
+                        FranchiseId = existingMovie.FranchiseId,
                         PosterUrl = existingMovie.PosterUrl,
                         BannerUrl = existingMovie.BannerUrl,
                         LogoUrl = existingMovie.LogoUrl,
@@ -286,7 +287,8 @@ public sealed class MovieService(
                         MediaRoute = existingMovie.MediaRoute,
                         TrailerVideoYoutubeId = existingMovie.TrailerVideoYoutubeId,
                         HighQuality = dto.HighQuality,
-                        FollowRedirect = dto.FollowRedirect
+                        FollowRedirect = dto.FollowRedirect,
+                        Disabled = existingMovie.Disabled
                     };
 
                     var updateResult = await UpdateAsync(updateDto);
@@ -314,7 +316,7 @@ public sealed class MovieService(
                         PosterUrl = movieInfo.PosterUrl,
                         BannerUrl = movieInfo.BannerUrl,
                         LogoUrl = movieInfo.LogoUrl,
-                        ReleaseYear = int.Parse(movieInfo.ReleaseYear ?? "0"),
+                        ReleaseYear = int.TryParse(movieInfo.ReleaseYear, out var releaseYear) ? releaseYear : 0,
                         Review = movieInfo.VoteAverage,
                         ParentalRating = parentalRating,
                         VideoUrl = videoUrl,
